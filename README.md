@@ -12,7 +12,9 @@
 >
 > 该探针用于实测 hotd0g 的文件授权边界；上游 README 声明 Keychain 不在可读范围，实际结果以设备的 `grantOK/listOK/readOK` 为准。即使读到 `keychain-2.db`，其中 `data` 列仍需要 `securityd` 的 class key 解密，明文抓取点仍是官方进程内的 `SecItemCopyMatching`。
 >
-> 已通过 Codemagic 真编译的上一版：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，编译日志 0 error；`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。
+> 已通过 Codemagic 真编译：v1.2.0 build `6b264f8bb613fa97352c37ce`，commit `22228f1f51`，全部步骤 success；`VKeyFinder-unsigned.ipa` 303,032 字节（SHA256 `029477f60a4363f4e447500be8f99159a178f48f714601d4dd0d45bcb2030d84`），版本 1.2.0 (3)。
+>
+> 上一版：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。
 >
 > v1.1 针对真实扫描结果更新：跳过 `Documents/Log/BluetoothKey` 等日志噪声；新增 `GdVKeyInfo` / rootKeyIndex / certSpin / usedCounts 等强特征；新增「导出关键文件」→ 将 Preferences、Application Support、Documents、store.db、AppGroup 原始文件以 base64 写入 `VKeyFinder-keyfiles.json` 并通过 ShareLink 分享，供离线解析 NSKeyedArchiver plist 与 SQLite。
 
