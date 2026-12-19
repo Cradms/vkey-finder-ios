@@ -12,7 +12,7 @@
 >
 > 该探针用于实测 hotd0g 的文件授权边界；上游 README 声明 Keychain 不在可读范围，实际结果以设备的 `grantOK/listOK/readOK` 为准。即使读到 `keychain-2.db`，其中 `data` 列仍需要 `securityd` 的 class key 解密，明文抓取点仍是官方进程内的 `SecItemCopyMatching`。
 >
-> 已通过 Codemagic 真编译：v1.2.0 build `6b264f8bb613fa97352c37ce`，commit `22228f1f51`，全部步骤 success；`VKeyFinder-unsigned.ipa` 303,032 字节（SHA256 `029477f60a4363f4e447500be8f99159a178f48f714601d4dd0d45bcb2030d84`），版本 1.2.0 (3)。
+> 已通过 Codemagic 真编译：v1.2.0 build `6b265026c2ce80faa6cb71a0`，commit `d0003ec3d9e3d2a457feb1c7867e873717124ad8`，全部步骤 success；`VKeyFinder-unsigned.ipa` 303,078 字节（SHA256 `3288dd15f96206b29f3b2d7f00358bfe3f5f95c7ba945e71a5f81b213c5ba000`），版本 1.2.0 (3)。
 >
 > 上一版：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。
 >
