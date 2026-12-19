@@ -8,7 +8,7 @@
 - 构建：未签名，`CODE_SIGNING_ALLOWED=NO`
 - 许可：GPL-3.0；`Hotd0gShim.h/.m` 与桥接头文件原样取自 hotd0g，Copyright (C) 2026 Simon Münch (lostfnm)
 
-> 本环境是 Windows，未执行 macOS/Xcode 编译与真机测试。已做 tree-sitter-swift 语法检查、YAML/plist 解析与 shim 一致性检查；真实可用性以 Mac 构建与受影响设备上的验收为准。
+> 已在 Codemagic（Xcode 27.2）真编译通过：build `6b262eeb0139cc9becdee88b`，commit `eca7920909`，编译日志 0 error；`VKeyFinder-unsigned.ipa` 250,257 字节（SHA256 `a6382c1f904d48e94334df6119d208454c4b1e4948600fb516ee7ab8a607a8fb`）。当前环境未连接测试 iPhone，真机安装、XPC 连接与容器扫描结果仍待验收。
 
 ## 功能
 
