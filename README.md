@@ -152,3 +152,14 @@ vkey-finder-ios/
 - `VKeyFinder/Hotd0gShim.h`、`VKeyFinder/Hotd0gShim.m`、`VKeyFinder/Bridging-Header.h` 原样保留，未改动逻辑。
 - 本工程整体按 GNU General Public License v3.0 分发，完整条款见 `LICENSE`。
 - 详细原理、字段分析、验收记录与编译风险见 `_logs/vkey_finder_notes.md`。
+
+
+## v1.1 导出文件的离线解析
+
+把手机上分享出的 `VKeyFinder-keyfiles.json` 交给 `tools/parse_vkey_dump.py`：
+
+```bash
+python tools/parse_vkey_dump.py VKeyFinder-keyfiles.json ./dump-parsed
+```
+
+生成 `summary.txt`、`plist_dump.txt`（NSKeyedArchiver 递归展开）、`sqlite_dump.txt`（表结构+行）、`key_hits.txt`（wrapkey/privkey/kcom/discval/krindex/cywallid/personid/GdVKeyInfo 等命中）与 `files/` 原始文件。
