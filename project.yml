@@ -1,0 +1,58 @@
+name: VKeyFinder
+
+options:
+  bundleIdPrefix: io.github.aw1y2z
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    CLANG_ENABLE_OBJC_ARC: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: ""
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+
+targets:
+  VKeyFinder:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    # Keep the whole folder in sources: XcodeGen puts .m into Compile Sources and
+    # .h into Headers. Only Info.plist and the bridging header are excluded.
+    sources:
+      - path: VKeyFinder
+        excludes:
+          - Info.plist
+          - Bridging-Header.h
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.aw1y2z.vkeyfinder
+        PRODUCT_NAME: VKeyFinder
+        INFOPLIST_FILE: VKeyFinder/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: "NO"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_PREVIEWS: NO
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_C_LANGUAGE_STANDARD: gnu17
+        GCC_TREAT_WARNINGS_AS_ERRORS: "NO"
+        SWIFT_OBJC_BRIDGING_HEADER: VKeyFinder/Bridging-Header.h
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/VKeyFinder"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+        DEVELOPMENT_TEAM: ""
