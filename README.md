@@ -8,7 +8,11 @@
 - 构建：未签名，`CODE_SIGNING_ALLOWED=NO`
 - 许可：GPL-3.0；`Hotd0gShim.h/.m` 与桥接头文件原样取自 hotd0g，Copyright (C) 2026 Simon Münch (lostfnm)
 
-> 已通过 Codemagic（Xcode 27.2）真编译：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，编译日志 0 error；`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。当前环境未连接测试 iPhone，真机扫描结果待用户设备验证。
+> 最新版本 v1.2.0 (3)：在「导出关键文件」里新增 **系统 Keychain 目录探针**。会对 `/private/var/Keychains`、`/private/var/mobile/Library/Keychains` 做 `hd_photos_grant → hd_list → hd_read`，探测 `keychain-2.db`、`keychain-2.db-wal`、`keychain-2.db-shm`、`keychain-2-debug.db` 以及目录中的 plist/db/keybag 文件，并把授权结果、errno、目录项、读到的原始文件（base64）写入 `VKeyFinder-keyfiles.json` 的 `systemKeychainProbe` 与 `files`。
+>
+> 该探针用于实测 hotd0g 的文件授权边界；上游 README 声明 Keychain 不在可读范围，实际结果以设备的 `grantOK/listOK/readOK` 为准。即使读到 `keychain-2.db`，其中 `data` 列仍需要 `securityd` 的 class key 解密，明文抓取点仍是官方进程内的 `SecItemCopyMatching`。
+>
+> 已通过 Codemagic 真编译的上一版：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，编译日志 0 error；`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。
 >
 > v1.1 针对真实扫描结果更新：跳过 `Documents/Log/BluetoothKey` 等日志噪声；新增 `GdVKeyInfo` / rootKeyIndex / certSpin / usedCounts 等强特征；新增「导出关键文件」→ 将 Preferences、Application Support、Documents、store.db、AppGroup 原始文件以 base64 写入 `VKeyFinder-keyfiles.json` 并通过 ShareLink 分享，供离线解析 NSKeyedArchiver plist 与 SQLite。
 
@@ -33,7 +37,7 @@
 - `/private/var/mobile/Media`
 - `/private/var/mobile/Library`
 
-明确不可读：**Keychain、TCC、live Health**。本工具只调用 `hd_connect`、`hd_identity`、`hd_photos_grant`、`hd_list`、`hd_read`，没有写入调用，也不触碰 Keychain API。UI 的「权限边界」提示与「找到容器但无命中」状态都会说明：钥匙可能在 Keychain，hotd0g 读不到 Keychain，需要另路。
+上游说明 Keychain、TCC、live Health 不在常规可读范围。本工具只调用 `hd_connect`、`hd_identity`、`hd_photos_grant`、`hd_list`、`hd_read`，没有写入调用，也不调用 Keychain API。v1.2 会对系统 Keychain 目录和 DB 路径发起只读授权/枚举/读取探测，并在导出 JSON 中记录 `grantOK/listOK/errno/readOK`；这把「hotd0g 是否真的能越界读 Keychain 文件」从文档结论变成设备实测结果。明文条目仍由 `securityd` 控制。
 
 ## 扫描策略
 

@@ -100,14 +100,15 @@ final class FinderViewModel: ObservableObject {
         }
         DispatchQueue.global(qos: .userInitiated).async {
             let url = dumper.export()
+            let keychainSummary = dumper.keychainSummary
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.isDumping = false
                 self.dumpURL = url
                 if let url = url {
                     let size = (try? Data(contentsOf: url).count) ?? 0
-                    self.dumpSummary = "已导出 keyfiles.json（\(size) bytes）。点右侧「分享」发送该文件，即可离线解析 plist / store.db。"
-                    self.appendLog("[ui] 关键文件导出完成：\(url.lastPathComponent) \(size) bytes")
+                    self.dumpSummary = "已导出 keyfiles.json（\(size) bytes）。\(keychainSummary)。点右侧「分享」发送该文件，离线解析 plist / store.db / systemKeychainProbe。"
+                    self.appendLog("[ui] 关键文件导出完成：\(url.lastPathComponent) \(size) bytes；\(keychainSummary)")
                 } else {
                     self.dumpSummary = "导出未完成：确认扫描已命中引力域容器，且容器入口可读；详见日志。"
                     self.appendLog("[ui] 关键文件导出失败")

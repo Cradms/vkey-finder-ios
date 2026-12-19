@@ -19,6 +19,9 @@ final class VKeyDumper: @unchecked Sendable {
     private let chunkBytes: UInt64 = 256 * 1024
     private let log: (String) -> Void
 
+    /// 最近一次系统 Keychain 探针摘要，供 UI 展示。
+    private(set) var keychainSummary = ""
+
     private static let skippedDirectoryNames: Set<String> = [
         "caches", "tmp", "logs", "log", "webkit", "httpstorages", "cookies",
         "snapshots", "splashboard", "frameworks", "plugins", "_codesignature",
@@ -50,10 +53,17 @@ final class VKeyDumper: @unchecked Sendable {
 
         let targets = discoverTargets()
         log("dumper: 命中容器 \(targets.count) 个")
-        guard !targets.isEmpty else { return nil }
 
         var exported: [[String: Any]] = []
         var totalBytes = 0
+        // 先探系统 Keychain，避免容器文件耗尽预算后漏掉 keychain-2.db / WAL。
+        let keychain = probeSystemKeychain(budget: maxTotalBytes)
+        exported.append(contentsOf: keychain.files)
+        for f in keychain.files { totalBytes += (f["size"] as? Int ?? 0) }
+        let dirOK = keychain.checks.filter { ($0["type"] as? String) == "directory" && ($0["listOK"] as? Bool) == true }.count
+        keychainSummary = "Keychain 探针：读取 \(keychain.files.count) 个文件（目录枚举成功 \(dirOK)/\(Self.keychainDirectories.count)）"
+        log("dumper: \(keychainSummary)")
+
         for target in targets {
             if exported.count >= maxFiles || totalBytes >= Int(maxTotalBytes) { break }
             let root = target["path"] as? String ?? ""
@@ -67,19 +77,21 @@ final class VKeyDumper: @unchecked Sendable {
             log("dumper: [\(source)] \(identifier) -> \(files.count) 个文件")
         }
 
-        guard !exported.isEmpty else {
-            log("dumper: 没有可导出的文件")
+        guard !exported.isEmpty || !keychain.checks.isEmpty else {
+            log("dumper: 没有可导出的文件，Keychain 探针也没有返回结果")
             return nil
         }
 
         let device = Self.makeDeviceInfo()
         let rootObj: [String: Any] = [
             "tool": "VKeyFinder keyfile dump",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "generatedAt": ISO8601DateFormatter().string(from: Date()),
-            "note": "base64 is raw file content read read-only via hotd0g; parse NSKeyedArchiver plist and SQLite offline",
+            "note": "base64 is raw file content read read-only via hotd0g; parse NSKeyedArchiver plist and SQLite offline. systemKeychainProbe records hotd0g directory/file grants; a successful raw keychain-2.db read still contains class-key wrapped data.",
             "device": device,
             "containers": targets,
+            "systemKeychainProbe": keychain.checks,
+            "keychainSummary": keychainSummary,
             "files": exported
         ]
 
@@ -95,6 +107,134 @@ final class VKeyDumper: @unchecked Sendable {
             log("dumper: 写入失败 \(error.localizedDescription)")
             return nil
         }
+    }
+
+    // MARK: - System Keychain probe
+
+    private static let keychainDirectories: [String] = [
+        "/private/var/Keychains",
+        "/private/var/mobile/Library/Keychains"
+    ]
+
+    private static let keychainDirectFiles: [String] = [
+        "/private/var/Keychains/keychain-2.db",
+        "/private/var/Keychains/keychain-2.db-wal",
+        "/private/var/Keychains/keychain-2.db-shm",
+        "/private/var/Keychains/keychain-2-debug.db",
+        "/private/var/mobile/Library/Keychains/keychain-2.db",
+        "/private/var/mobile/Library/Keychains/keychain-2.db-wal",
+        "/private/var/mobile/Library/Keychains/keychain-2.db-shm"
+    ]
+
+    /// 通过 hotd0g 尝试读取系统 Keychain 目录。这里只做文件级探测与只读导出：
+    /// 原始 SQLite 中的 data 列仍由 class key/securityd 保护，明文提取需要在官方进程内 Hook SecItem*。
+    private func probeSystemKeychain(budget: UInt64) -> (files: [[String: Any]], checks: [[String: Any]]) {
+        var files: [[String: Any]] = []
+        var checks: [[String: Any]] = []
+        var used: UInt64 = 0
+        var seenPaths = Set<String>()
+
+        func addFile(path: String, sizeHint: UInt64 = 0, source: String) {
+            guard used < budget, !seenPaths.contains(path) else { return }
+            let cap = min(maxFileBytes, budget - used)
+            guard let data = readUpTo(path: path, maxBytes: cap), !data.isEmpty else {
+                log("dumper: [Keychain] 读取失败 \(path)")
+                return
+            }
+            seenPaths.insert(path)
+            let record: [String: Any] = [
+                "path": path,
+                "relativePath": (path as NSString).lastPathComponent,
+                "name": (path as NSString).lastPathComponent,
+                "size": data.count,
+                "sha256": Self.hex(Data(SHA256.hash(data: data))),
+                "container": "SystemKeychain",
+                "source": source,
+                "base64": data.base64EncodedString()
+            ]
+            files.append(record)
+            used += UInt64(data.count)
+            log("dumper: [Keychain] 已读取 \(path) \(data.count) B (hint=\(sizeHint))")
+        }
+
+        for dir in Self.keychainDirectories {
+            let grant = Self.dict(hd_photos_grant(dir))
+            let listing = Self.dict(hd_list(dir))
+            let entries = Self.entryList(listing)
+            let entryRecords: [[String: Any]] = entries.prefix(120).map { e in
+                [
+                    "name": e.kdString("name"),
+                    "path": e.kdString("path"),
+                    "isDir": e.kdBool("isDir"),
+                    "isLink": e.kdBool("isLink"),
+                    "size": e.kdUInt64("size")
+                ]
+            }
+            let check: [String: Any] = [
+                "type": "directory",
+                "path": dir,
+                "grantOK": grant.kdBool("ok"),
+                "grantState": grant.kdString("state"),
+                "grantError": grant.kdString("error"),
+                "listOK": listing.kdBool("ok"),
+                "listErrno": listing.hdInt("errnoValue"),
+                "entryCount": entries.count,
+                "entries": entryRecords
+            ]
+            checks.append(check)
+            log("dumper: [Keychain] dir=\(dir) grant=\(grant.kdBool("ok")) state=\(grant.kdString("state")) list=\(listing.kdBool("ok")) errno=\(listing.hdInt("errnoValue")) entries=\(entries.count)")
+
+            for e in entries {
+                let name = e.kdString("name")
+                if name.isEmpty || name == "." || name == ".." || e.kdBool("isDir") || e.kdBool("isLink") { continue }
+                let lower = name.lowercased()
+                let keep = lower.contains("keychain") || lower.hasSuffix(".db") || lower.hasSuffix(".db-wal") ||
+                    lower.hasSuffix(".db-shm") || lower.hasSuffix(".plist") || lower.hasSuffix(".kb") ||
+                    lower.contains("keybag") || lower.contains("backup")
+                guard keep else { continue }
+                let path = e.kdString("path").isEmpty ? dir + "/" + name : e.kdString("path")
+                addFile(path: path, sizeHint: e.kdUInt64("size"), source: "SystemKeychainListing")
+            }
+        }
+
+        for path in Self.keychainDirectFiles {
+            if seenPaths.contains(path) { continue }
+            let grant = Self.dict(hd_photos_grant(path))
+            let status = Self.dict(hd_status(path))
+            let before = files.count
+            guard used < budget else { break }
+            addFile(path: path, sizeHint: status.kdUInt64("size"), source: "SystemKeychainDirect")
+            checks.append([
+                "type": "file",
+                "path": path,
+                "grantOK": grant.kdBool("ok"),
+                "grantState": grant.kdString("state"),
+                "grantError": grant.kdString("error"),
+                "statusOK": status.kdBool("ok"),
+                "statusErrno": status.hdInt("errnoValue"),
+                "size": status.kdUInt64("size"),
+                "readOK": files.count > before
+            ])
+            log("dumper: [Keychain] file=\(path) grant=\(grant.kdBool("ok")) status=\(status.kdBool("ok")) read=\(files.count > before)")
+        }
+
+        return (files, checks)
+    }
+
+    /// 按实际可读长度分块读取，不依赖目录项里的 size 是否准确。
+    private func readUpTo(path: String, maxBytes: UInt64) -> Data? {
+        guard maxBytes > 0 else { return nil }
+        var data = Data()
+        var offset: UInt64 = 0
+        while UInt64(data.count) < maxBytes {
+            let want = min(chunkBytes, maxBytes - UInt64(data.count))
+            let result = Self.dict(hd_read(path, offset, want))
+            guard result.kdBool("ok"), let chunk = Self.dataValue(result["data"]), !chunk.isEmpty else { break }
+            data.append(chunk)
+            offset += UInt64(chunk.count)
+            if UInt64(chunk.count) < want { break }
+        }
+        return data.isEmpty ? nil : data
     }
 
     // MARK: - Container discovery
@@ -335,6 +475,13 @@ private extension Dictionary where Key == AnyHashable {
     func kdUInt64(_ key: String) -> UInt64 {
         if let number = self[key] as? NSNumber { return number.uint64Value }
         if let string = self[key] as? String { return UInt64(string) ?? 0 }
+        return 0
+    }
+
+    func hdInt(_ key: String) -> Int {
+        if let number = self[key] as? NSNumber { return number.intValue }
+        if let value = self[key] as? Int { return value }
+        if let string = self[key] as? String { return Int(string) ?? 0 }
         return 0
     }
 }
