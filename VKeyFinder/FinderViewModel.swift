@@ -14,6 +14,9 @@ final class FinderViewModel: ObservableObject {
     @Published private(set) var visitedDirectories = 0
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var truncated = false
+    @Published private(set) var isDumping = false
+    @Published private(set) var dumpURL: URL?
+    @Published private(set) var dumpSummary = ""
 
     private let logLimit = 1200
     private var scanSerial = 0
@@ -79,6 +82,38 @@ final class FinderViewModel: ObservableObject {
 
     func clearLogs() {
         logs.removeAll()
+    }
+
+    /// 读取命中容器内的关键文件（Preferences / Application Support / Documents / store.db / AppGroup），
+    /// 写出 base64 JSON 到 App Documents，供 ShareLink 离线分析。
+    func exportKeyFiles() {
+        guard !isDumping else { return }
+        isDumping = true
+        dumpURL = nil
+        dumpSummary = "正在读取关键文件…"
+        appendLog("[ui] 开始导出关键文件（只读；base64 JSON）")
+
+        let dumper = VKeyDumper { [weak self] line in
+            Task { @MainActor [weak self] in
+                self?.appendLog("[dump] \(line)")
+            }
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let url = dumper.export()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isDumping = false
+                self.dumpURL = url
+                if let url = url {
+                    let size = (try? Data(contentsOf: url).count) ?? 0
+                    self.dumpSummary = "已导出 keyfiles.json（\(size) bytes）。点右侧「分享」发送该文件，即可离线解析 plist / store.db。"
+                    self.appendLog("[ui] 关键文件导出完成：\(url.lastPathComponent) \(size) bytes")
+                } else {
+                    self.dumpSummary = "导出未完成：确认扫描已命中引力域容器，且容器入口可读；详见日志。"
+                    self.appendLog("[ui] 关键文件导出失败")
+                }
+            }
+        }
     }
 
     func copyAll() {

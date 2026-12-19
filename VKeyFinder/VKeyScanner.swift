@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Background-only scanner. Every instance is used by one queue and owns its counters.
 final class VKeyScanner: @unchecked Sendable {
@@ -30,7 +31,14 @@ final class VKeyScanner: @unchecked Sendable {
         KeywordSpec(term: "discval", strong: true, weight: 85),
         KeywordSpec(term: "krindex", strong: true, weight: 80),
         KeywordSpec(term: "keycomderivedata", strong: true, weight: 80),
-        KeywordSpec(term: "privatekey", strong: true, weight: 75),
+        KeywordSpec(term: "gdvkeyinfo", strong: true, weight: 110),
+        KeywordSpec(term: "vkeyinfo", strong: true, weight: 90),
+        KeywordSpec(term: "rootkeyindex", strong: true, weight: 90),
+        KeywordSpec(term: "certspin", strong: true, weight: 85),
+        KeywordSpec(term: "usedcounts", strong: true, weight: 80),
+        KeywordSpec(term: "writeuuid", strong: false, weight: 40),
+        KeywordSpec(term: "indicateuuid", strong: false, weight: 40),
+        KeywordSpec(term: "privatekey", strong: false, weight: 50),
         KeywordSpec(term: "vkey_store", strong: true, weight: 75),
         KeywordSpec(term: "cywall_store", strong: true, weight: 75),
         KeywordSpec(term: "dk_vkey", strong: true, weight: 75),
@@ -118,6 +126,7 @@ final class VKeyScanner: @unchecked Sendable {
     private var remainingBudget: UInt64
     private var visitedDirectories = 0
     private var skippedFiles = 0
+    private var noiseSkipped = 0
     private var truncated = false
     private var results: [FinderResult] = []
     private var containers: [ContainerMatch] = []
@@ -198,7 +207,7 @@ final class VKeyScanner: @unchecked Sendable {
             scanContainer(container)
         }
 
-        log("步骤 4/4: 汇总")
+        log("步骤 4/4: 汇总（跳过日志/噪声文件 \(noiseSkipped) 个）")
         let likelyCount = results.filter(\.likelyKeyMaterial).count
         return makeReport(status: resultStatus(likelyCount: likelyCount))
     }
@@ -462,6 +471,12 @@ final class VKeyScanner: @unchecked Sendable {
         if Self.skippedFileExtensions.contains(ext) { return nil }
 
         let lowerPath = relativePath.lowercased()
+        // 引力域会在 Documents/Log/BluetoothKey 写入大量扫描日志；它们只包含
+        // vkey/privateKey 等功能位文案，不是钥匙材料，直接作为噪声跳过。
+        if ext == "log" || lowerPath.contains("documents/log/") || lowerPath.split(separator: "/").contains("log") {
+            noiseSkipped += 1
+            return nil
+        }
         let pathHits = Self.keywordSpecs.map(\.term).filter { lowerPath.contains($0) }
         let isDocuments = lowerPath.hasPrefix("documents/") || lowerPath.contains("/documents/")
         let isPreferences = lowerPath.hasPrefix("library/preferences/") || lowerPath.contains("/preferences/")
@@ -918,7 +933,7 @@ final class VKeyScanner: @unchecked Sendable {
     private func makeReport(status: ScanStatus) -> ScanReport {
         let elapsed = Date().timeIntervalSince(startedAt)
         let likelyCount = results.filter(\.likelyKeyMaterial).count
-        log("完成: outcome=\(status.outcome.rawValue) containers=\(containers.count) results=\(results.count) likely=\(likelyCount) files=\(scannedFiles) bytes=\(scannedBytes) dirs=\(visitedDirectories) skipped=\(skippedFiles) partialFiles=\(partialFileCount) readErrors=\(readFailureCount) listFailures=\(listFailureCount) metaReadFailures=\(metadataReadFailureCount) metaParseFailures=\(metadataParseFailureCount) elapsed=\(elapsed.durationText) truncated=\(truncated)")
+        log("完成: outcome=\(status.outcome.rawValue) containers=\(containers.count) results=\(results.count) likely=\(likelyCount) files=\(scannedFiles) bytes=\(scannedBytes) dirs=\(visitedDirectories) skipped=\(skippedFiles) noiseSkipped=\(noiseSkipped) partialFiles=\(partialFileCount) readErrors=\(readFailureCount) listFailures=\(listFailureCount) metaReadFailures=\(metadataReadFailureCount) metaParseFailures=\(metadataParseFailureCount) elapsed=\(elapsed.durationText) truncated=\(truncated)")
         return ScanReport(
             status: status,
             results: results,

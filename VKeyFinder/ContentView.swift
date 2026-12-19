@@ -26,6 +26,12 @@ struct ContentView: View {
                             truncated: viewModel.truncated
                         )
                         BoundaryBanner()
+                        KeyFilesExportCard(
+                            isDumping: viewModel.isDumping,
+                            dumpURL: viewModel.dumpURL,
+                            summary: viewModel.dumpSummary,
+                            onExport: { viewModel.exportKeyFiles() }
+                        )
                         ResultsHeader(
                             resultCount: viewModel.results.count,
                             likelyCount: viewModel.likelyCount,
@@ -390,6 +396,76 @@ private struct BoundaryBanner: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(Palette.accentBlue.opacity(0.16), lineWidth: 0.8)
         )
+    }
+}
+
+// MARK: - Key file export
+
+private struct KeyFilesExportCard: View {
+    let isDumping: Bool
+    let dumpURL: URL?
+    let summary: String
+    let onExport: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 9) {
+                Image(systemName: "shippingbox.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Palette.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("关键文件离线导出")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundColor(Palette.text)
+                    Text("只读打包 Preferences / Application Support / store.db / AppGroup 原始文件（base64）")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button(action: onExport) {
+                    HStack(spacing: 5) {
+                        if isDumping {
+                            ProgressView().controlSize(.small).tint(Palette.accent)
+                        } else {
+                            Image(systemName: "archivebox.fill")
+                        }
+                        Text(isDumping ? "读取中…" : "导出关键文件")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundColor(Palette.backgroundBottom)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(Palette.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(isDumping)
+
+                if let url = dumpURL {
+                    ShareLink(item: url) {
+                        Label("分享 keyfiles.json", systemImage: "square.and.arrow.up")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Palette.accent)
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .background(Palette.accent.opacity(0.10), in: Capsule())
+                            .overlay(Capsule().stroke(Palette.accent.opacity(0.25), lineWidth: 0.8))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !summary.isEmpty {
+                Text(summary)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.panel.opacity(0.78), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.accent.opacity(0.20), lineWidth: 0.8))
     }
 }
 
