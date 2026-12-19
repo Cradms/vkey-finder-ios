@@ -629,12 +629,16 @@ final class VKeyScanner: @unchecked Sendable {
         }
 
         // Raw bytes: JSON / XML / SQLite / text / binary plists.
+        // Note: Data.range(of:options:in:) has no .caseInsensitive option on Apple Foundation.
+        // Fold ASCII A-Z to a-z once, then search the folded needle in the folded buffer
+        // (same byte length, so the resulting range indexes the original data).
+        let foldedData = Self.asciiLowercased(data)
         for spec in Self.keywordSpecs {
-            let needle = Data(spec.term.utf8)
-            var searchStart = data.startIndex
+            let needle = Data(spec.term.lowercased().utf8)
+            var searchStart = foldedData.startIndex
             var hits = 0
-            while hits < 4 && searchStart < data.endIndex {
-                guard let range = data.range(of: needle, options: [.caseInsensitive], in: searchStart..<data.endIndex) else { break }
+            while hits < 4 && searchStart < foldedData.endIndex {
+                guard let range = foldedData.range(of: needle, options: [], in: searchStart..<foldedData.endIndex) else { break }
                 matched.insert(spec.term)
                 rawMatched.insert(spec.term)
                 if snippets.count < limits.maxSnippetsPerResult {
@@ -712,6 +716,15 @@ final class VKeyScanner: @unchecked Sendable {
             isAppGroup: container.isAppGroup,
             matchedKeywords: orderedMatched
         )
+    }
+
+    /// ASCII-only case fold; preserves byte length so ranges map to the original buffer.
+    private static func asciiLowercased(_ data: Data) -> Data {
+        var bytes = [UInt8](data)
+        for i in bytes.indices where bytes[i] >= 65 && bytes[i] <= 90 {
+            bytes[i] = bytes[i] + 32
+        }
+        return Data(bytes)
     }
 
     private static func plistObject(from data: Data) -> Any? {
