@@ -12,7 +12,9 @@
 >
 > Keychain 目录实现只在 `hd_photos_grant → hd_list → hd_read` 成功时读取 `keychain-2.db`、`keychain-2.db-wal`、`keychain-2.db-shm`、`keychain-2-debug.db` 及目录中的 plist/db/keybag 文件，原始文件以 base64 写入 `files`。即使读到 DB，其中 `data` 列仍需 `securityd` 的 class key 解密，明文抓取点是官方进程内的 `SecItemCopyMatching`。
 >
-> 已通过 Codemagic 真编译的上一版：v1.2.0 build `6b265026c2ce80faa6cb71a0`，commit `d0003ec3d9e3d2a457feb1c7867e873717124ad8`，`VKeyFinder-unsigned.ipa` 303,078 字节（SHA256 `3288dd15f96206b29f3b2d7f00358bfe3f5f95c7ba945e71a5f81b213c5ba000`）。
+> 已通过 Codemagic 真编译：v1.2.1 build `6b26545cce70f4d4142d56d3`，commit `b88a4e1e7e8cfc30df8211423b1c347623bf76ec`，全部步骤 success；`VKeyFinder-unsigned.ipa` 316,098 字节（SHA256 `91b5a3fa40d8c1aa051b0296f2d94fa4baf51213a00edc552f406573c4e0ece0`）。
+>
+> 上一版 v1.2.0：build `6b265026c2ce80faa6cb71a0`，303,078 字节（SHA256 `3288dd15f96206b29f3b2d7f00358bfe3f5f95c7ba945e71a5f81b213c5ba000`）。
 >
 > 上一版：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。
 >
