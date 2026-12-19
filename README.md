@@ -8,7 +8,9 @@
 - 构建：未签名，`CODE_SIGNING_ALLOWED=NO`
 - 许可：GPL-3.0；`Hotd0gShim.h/.m` 与桥接头文件原样取自 hotd0g，Copyright (C) 2026 Simon Münch (lostfnm)
 
-> 已在 Codemagic（Xcode 27.2）真编译通过：build `6b262eeb0139cc9becdee88b`，commit `eca7920909`，编译日志 0 error；`VKeyFinder-unsigned.ipa` 250,257 字节（SHA256 `a6382c1f904d48e94334df6119d208454c4b1e4948600fb516ee7ab8a607a8fb`）。当前环境未连接测试 iPhone，真机安装、XPC 连接与容器扫描结果仍待验收。
+> 已通过 Codemagic（Xcode 27.2）真编译：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，编译日志 0 error；`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。当前环境未连接测试 iPhone，真机扫描结果待用户设备验证。
+>
+> v1.1 针对真实扫描结果更新：跳过 `Documents/Log/BluetoothKey` 等日志噪声；新增 `GdVKeyInfo` / rootKeyIndex / certSpin / usedCounts 等强特征；新增「导出关键文件」→ 将 Preferences、Application Support、Documents、store.db、AppGroup 原始文件以 base64 写入 `VKeyFinder-keyfiles.json` 并通过 ShareLink 分享，供离线解析 NSKeyedArchiver plist 与 SQLite。
 
 ## 功能
 
@@ -20,6 +22,8 @@
 4. 根遍历被拒时，逐容器再次 `hd_photos_grant(containerPath)` 后读取 metadata。
 5. 对命中容器递归枚举候选文件，按文件名、路径、扩展名与大小分级，读取并搜索关键字。
 6. 结果列表支持展开、复制路径、复制单条、全部复制与系统分享；底部日志独立滚动。
+7. **v1.1 导出**：点「导出关键文件」→ 后台只读读取命中容器的 Preferences / Application Support / Documents / store.db / AppGroup 文件，写出 `VKeyFinder-keyfiles.json`（base64 原文 + sha256 + 路径）；点「分享 keyfiles.json」发送，离线解析 `com.changan.uni.plist`（NSKeyedArchiver）与 `store.db`（SQLite）。
+8. **v1.1 降噪**：`ext == log` 或路径含 `Documents/Log` / `log` 组件的文件计入 noiseSkipped，不再占 250 条结果；Google Engine/Geo 等无关小文件不再挤掉 AppGroup。
 
 ## 权限边界
 
