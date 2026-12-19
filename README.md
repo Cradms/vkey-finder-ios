@@ -8,11 +8,11 @@
 - 构建：未签名，`CODE_SIGNING_ALLOWED=NO`
 - 许可：GPL-3.0；`Hotd0gShim.h/.m` 与桥接头文件原样取自 hotd0g，Copyright (C) 2026 Simon Münch (lostfnm)
 
-> 最新版本 v1.2.0 (3)：在「导出关键文件」里新增 **系统 Keychain 目录探针**。会对 `/private/var/Keychains`、`/private/var/mobile/Library/Keychains` 做 `hd_photos_grant → hd_list → hd_read`，探测 `keychain-2.db`、`keychain-2.db-wal`、`keychain-2.db-shm`、`keychain-2-debug.db` 以及目录中的 plist/db/keybag 文件，并把授权结果、errno、目录项、读到的原始文件（base64）写入 `VKeyFinder-keyfiles.json` 的 `systemKeychainProbe` 与 `files`。
+> 最新版本 v1.2.1 (4)：实测 v1.2.0 的 `hd_photos_grant` 对系统 Keychain 路径统一返回 `path must be under /private/var/mobile/Media or /private/var/mobile/Containers`，0 个 Keychain 文件可读。v1.2.1 在此基础上继续尝试：`hd_grant` 通用 bookmark、`hd_fid_grant` LocalStorage `fid=inode`，以及在 App 自己的 Documents（位于允许的 Containers 根下）创建指向 `/private/var/Keychains`、`/private/var/mobile/Library/Keychains` 与 `keychain-2.db` 的符号链接后再次调用三条授权路线；所有结果写入 `systemKeychainProbe` 的 `alternate-grant` / `symlink` 条目。
 >
-> 该探针用于实测 hotd0g 的文件授权边界；上游 README 声明 Keychain 不在可读范围，实际结果以设备的 `grantOK/listOK/readOK` 为准。即使读到 `keychain-2.db`，其中 `data` 列仍需要 `securityd` 的 class key 解密，明文抓取点仍是官方进程内的 `SecItemCopyMatching`。
+> Keychain 目录实现只在 `hd_photos_grant → hd_list → hd_read` 成功时读取 `keychain-2.db`、`keychain-2.db-wal`、`keychain-2.db-shm`、`keychain-2-debug.db` 及目录中的 plist/db/keybag 文件，原始文件以 base64 写入 `files`。即使读到 DB，其中 `data` 列仍需 `securityd` 的 class key 解密，明文抓取点是官方进程内的 `SecItemCopyMatching`。
 >
-> 已通过 Codemagic 真编译：v1.2.0 build `6b265026c2ce80faa6cb71a0`，commit `d0003ec3d9e3d2a457feb1c7867e873717124ad8`，全部步骤 success；`VKeyFinder-unsigned.ipa` 303,078 字节（SHA256 `3288dd15f96206b29f3b2d7f00358bfe3f5f95c7ba945e71a5f81b213c5ba000`），版本 1.2.0 (3)。
+> 已通过 Codemagic 真编译的上一版：v1.2.0 build `6b265026c2ce80faa6cb71a0`，commit `d0003ec3d9e3d2a457feb1c7867e873717124ad8`，`VKeyFinder-unsigned.ipa` 303,078 字节（SHA256 `3288dd15f96206b29f3b2d7f00358bfe3f5f95c7ba945e71a5f81b213c5ba000`）。
 >
 > 上一版：v1.1.0 build `6b26343c486c01651ab229f2`，commit `f2f8da53f5`，`VKeyFinder-unsigned.ipa` 295,466 字节（SHA256 `7b2af22b4ac08f933e9bde72d45ba279623642b3c45541d20e281684d77c287e`）。
 >
